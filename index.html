@@ -493,14 +493,10 @@ footer{color:var(--dim)}
       <p>Research, design, and engineering on real problems, each with the evidence of what worked and what didn't.</p>
     </div>
     <div class="ppages" data-pages>
-      <div class="pgrid" data-page="1" aria-label="Selected work, page 1 of 2">
+      <div class="pgrid" data-page="1" aria-label="Selected work">
       <a class="pcard" href="learnvia/index.html"><div class="pimg"><img src="img/learnvia-cover.webp" alt="" loading="lazy"></div><p class="pk">Adaptive AI tutor · 38% vs. 14% learner recovery</p><h3 class="pt">Learnvia AI Tutor</h3></a>
-      <a class="pcard" href="bumble/index.html"><div class="pimg"><img src="img/bumble-cover.webp" alt="" loading="lazy"></div><p class="pk">AI-mediated conversation design for early-match engagement</p><h3 class="pt">Bumble DeepSync</h3></a>
-      <a class="pcard" href="pivot/index.html"><div class="pimg"><img src="img/pivot-cover.webp" alt="" loading="lazy"></div><p class="pk">Decision support for low-budget meal planning</p><h3 class="pt">Pivot</h3></a>
-      <a class="pcard" href="ancestor/index.html"><div class="pimg"><img src="img/ancestor.webp" alt="" loading="lazy"></div><p class="pk">AI-assisted memory curation for family storytelling</p><h3 class="pt">Ancestor</h3></a>
-      </div>
-      <div class="pgrid" data-page="2" aria-label="Selected work, page 2 of 2">
       <a class="pcard" href="verifier/index.html"><div class="pimg"><img src="img/verifier-cover.webp" alt="" loading="lazy"></div><p class="pk">Source-grounded answers · unsupported claims cut from 2 to 0</p><h3 class="pt">Answer Verifier</h3></a>
+      <a class="pcard" href="pivot/index.html"><div class="pimg"><img src="img/pivot-cover.webp" alt="" loading="lazy"></div><p class="pk">Decision support for low-budget meal planning</p><h3 class="pt">Pivot</h3></a>
       </div>
       <div class="pager" hidden>
         <button type="button" class="pg-btn" data-dir="-1" aria-label="Previous page of work">←</button>
@@ -615,11 +611,11 @@ function fit(){f.style.transform='scale('+(v.clientWidth/1280)+')';}fit();if(win
   var box=document.querySelector('[data-pages]'); if(!box) return;
   var pages=[].slice.call(box.querySelectorAll('.pgrid[data-page]')), pager=box.querySelector('.pager');
   var count=pager.querySelector('.pg-count b'), nextLbl=pager.querySelector('.pg-next'), btns=pager.querySelectorAll('.pg-btn'), cur=0;
-  box.classList.add('js'); pager.hidden=false;
+  box.classList.add('js'); pager.hidden=pages.length<2;
   function show(i){ cur=Math.max(0,Math.min(pages.length-1,i));
     pages.forEach(function(p,j){p.classList.toggle('on',j===cur); p.setAttribute('aria-hidden',j===cur?'false':'true');});
     count.textContent=cur+1; btns[0].disabled=cur===0; btns[1].disabled=cur===pages.length-1;
-    nextLbl.textContent=cur<pages.length-1?'Next: Answer Verifier':'Back: Learnvia, Bumble, Pivot, Ancestor';
+    nextLbl.textContent=cur<pages.length-1?'Next: Answer Verifier':'Back: Learnvia, Pivot';
     pages[cur].querySelectorAll('.pcard').forEach(function(c){c.classList.add('in');}); }
   btns.forEach(function(b){ b.addEventListener('click',function(){ var to=cur+ +b.dataset.dir; show(to);
     var top=box.getBoundingClientRect().top+window.scrollY-90; if(window.scrollY>top) window.scrollTo({top:top,behavior:'smooth'}); }); });
