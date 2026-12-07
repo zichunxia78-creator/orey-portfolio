@@ -68,6 +68,11 @@
   .fade.show { opacity: 1; }
 
   /* ---- selected work: slides up over the opening ---- */
+  .rt { margin-left: auto; margin-right: 22px; display: flex; gap: 14px; font-family: var(--mono); font-size: 12px;
+        letter-spacing: 0.02em; color: #8b8e94; white-space: nowrap; }
+  .rt .colon { font-style: normal; animation: blink 2s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0.15; } }
+  @media (max-width: 820px) { .rt { display: none; } }
   header { z-index: 6; transition: background 300ms, padding 300ms, top 300ms, opacity 1200ms ease; }
   header > span { transition: opacity 300ms; }
   .logo { display: block; pointer-events: auto; line-height: 0; } .logo svg { height: 22px; width: auto; display: block; }
@@ -248,6 +253,7 @@
     }
   body.locked { overflow: hidden; }
 </style>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body>
 <!-- soap film: shapes that come close melt together; we keep a pale fill and a hairline edge -->
@@ -269,7 +275,8 @@
 <canvas id="c" aria-hidden="true"></canvas>
 
 <header class="fade" id="hdr">
-  <a class="logo" href="#" aria-label="Orey Xia, back to top" onclick="scrollTo({top:0,behavior:'smooth'});return false"><svg viewBox="0 0 300 200" aria-hidden="true"><circle cx="88" cy="100" r="76" fill="none" stroke="#141414" stroke-width="22"/><path d="M178 14 291 186M291 14 178 186" stroke="#141414" stroke-width="22"/><circle cx="234.5" cy="100" r="20" fill="#ff7a2f"/></svg></a>
+  <a class="logo" href="#" aria-label="Orey Xia, back to top" onclick="scrollTo({top:0,behavior:'smooth'});return false"><svg viewBox="0 0 300 200" aria-hidden="true"><path d="M172 32H108a68 68 0 0 0 0 136H172" fill="none" stroke="#141414" stroke-width="22" stroke-linecap="round"/><path d="M180 38 266 162M266 38 180 162" stroke="#141414" stroke-width="22" stroke-linecap="round"/></svg></a>
+  <span class="rt" id="rt" aria-label="Local time and weather in Pittsburgh"><span id="rt-time"></span><span id="rt-wx"></span></span>
   <nav class="pillnav" id="pillnav"><span class="hl" id="hl"></span><a href="#work" data-k="work">Projects</a><a href="#playground" data-k="play" id="nav-play">Playground</a><a href="https://oreyxia.com/about/">About</a><a class="recruit" href="mailto:oxia@alumni.cmu.edu?subject=Hello%20from%20oreyxia.com">Recruit me</a></nav>
 </header>
 
@@ -285,7 +292,7 @@
 
 <footer class="fade" id="ftr">
   <span>Designing agents that keep the thread</span>
-  <span class="ftr-r"><span>Pittsburgh · <span id="clock"></span></span></span>
+  <span class="ftr-r"><span>Pittsburgh, PA</span></span>
 </footer>
 
 <script>
@@ -755,8 +762,19 @@
     if (t >= T.down) $('down').classList.add('show');
   }
 
-  const tick = () => { $('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
-  tick(); setInterval(tick, 15000);
+  // top right: real time and weather where I am (Pittsburgh), not the visitor's clock
+  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  const tick = () => {
+    const parts = fmt.formatToParts(new Date()), get = k => (parts.find(p => p.type === k) || {}).value || '';
+    $('rt-time').innerHTML = `${get('hour')}<i class="colon">:</i>${get('minute')} ${get('dayPeriod')} ${get('timeZoneName')}`;
+  };
+  tick(); setInterval(tick, 10000);
+  const SKY = c => c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c <= 48 ? 'Fog' : c <= 57 ? 'Drizzle'
+                 : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Storm';
+  const weather = () => fetch('https://api.open-meteo.com/v1/forecast?latitude=40.44&longitude=-79.99&current=temperature_2m,weather_code&temperature_unit=fahrenheit')
+    .then(r => r.json()).then(d => { const c = d.current; $('rt-wx').textContent = `${Math.round(c.temperature_2m)}°F · ${SKY(c.weather_code)}`; })
+    .catch(() => {});                                   // no weather, just the time
+  weather(); setInterval(weather, 15 * 60 * 1000);
 
   // ?at=ms renders one still frame (for checking the design)
   const at = Number(new URLSearchParams(location.search).get('at'));
