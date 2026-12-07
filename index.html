@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orey Xia</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500&family=Geist+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist:wght@300;400;500&family=Geist+Mono:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
   :root { --ink: #1c1d21; --soft: #8b8e94; --bg: #ffffff; --mono: "Geist Mono", "JetBrains Mono", ui-monospace, Menlo, monospace; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -119,7 +119,7 @@
   .card .txt { padding: 22px 12px 8px; }
   .card .meta { font: 400 11px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); margin-bottom: 12px; }
   .card p { font: 400 clamp(16px, 1.3vw, 19px)/1.45 "Geist", system-ui, sans-serif; letter-spacing: -0.01em; color: #2b2d32; transition: opacity 300ms; }
-  .card p.q { font: italic 400 clamp(25px, 2.1vw, 31px)/1.15 "Instrument Serif", Georgia, serif; letter-spacing: -0.01em; color: var(--ink); margin-bottom: 12px; }
+  .card p.q { font: italic 400 clamp(21px, 1.8vw, 27px)/1.28 "Geist", system-ui, sans-serif; letter-spacing: -0.035em; color: var(--ink); margin-bottom: 12px; }
   .card p.q + p { font-size: clamp(14.5px, 1.1vw, 16.5px); color: #5d6068; }
   .card .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
   .card .tags span { font: 400 12.5px/1 "Geist", system-ui, sans-serif; border: 1px solid rgba(22,23,26,0.25); border-radius: 999px; padding: 8px 13px; }
@@ -289,7 +289,7 @@
   <span class="line">and evaluates <span class="k">AI agents</span></span>
   <span class="line">that people can <span class="k">understand,</span></span>
   <span class="line"><span class="k">steer, and trust.</span></span>
-  <span class="line meta">Human–Computer Interaction · Applied AI · Carnegie Mellon University</span>
+  <span class="line meta">Cognition × Interaction × Agentic Systems × Evaluation<br>HCII, Carnegie Mellon University</span>
 </h1>
 <a class="down" id="down" href="#work">↓ selected work</a>
 
@@ -651,7 +651,10 @@
   }
 
   // ---- orbit: capabilities circle around the person's intent, and only when the person comes close ----
-  const VERBS = ['understand', 'remember', 'reason', 'act', 'evaluate', 'adapt'];
+  // the four threads of my work, around the intent they serve; the discipline surfaces as the cursor comes close
+  const VERBS = [{ w: 'understand people', sub: 'psychology & learning science' }, { w: 'design interaction', sub: 'HCI & product design' },
+                 { w: 'build agents', sub: 'development & deployment' }, { w: 'earn trust', sub: 'evaluation' }];
+  const STEP = Math.PI * 2 / VERBS.length, START = -Math.PI * 3 / 4;   // corners: top left, top right, bottom right, bottom left
   const params = new URLSearchParams(location.search);
   const DEMO = params.has('orbit');                       // still-frame check: a cursor that circles the bubble
   const STATIC = matchMedia('(hover: none)').matches || reduce;
@@ -675,7 +678,7 @@
     lastAng = near > 0.1 ? ang : null;
     // words surface one at a time, as the cursor passes near them
     VERBS.forEach((v, i) => {
-      const wa = rot + i * Math.PI / 3 - Math.PI / 2;
+      const wa = rot + i * STEP + START;
       if (near > 0.4 && Math.abs(wrap(ang - wa)) < 0.5) seen[i] = true;
       const target = STATIC ? 0 : (seen[i] ? near : 0);
       lit[i] += (target - lit[i]) * (1 - Math.pow(1 - (target > lit[i] ? 0.05 : 0.04), dt));
@@ -708,7 +711,7 @@
     // the verbs: a dot on the ring, the word upright just outside it
     ctx.font = `400 ${12.5 * Math.max(0.9, S)}px ${FONT}`; ctx.textBaseline = 'middle';
     VERBS.forEach((v, i) => {
-      const a = rot + i * Math.PI / 3 - Math.PI / 2;
+      const a = rot + i * STEP + START;
       const w = STATIC ? show : lit[i];
       if (w < 0.01) return;
       const px = cx + Math.cos(a) * R, py = cy + Math.sin(a) * R;
@@ -719,7 +722,10 @@
       ctx.textAlign = c > 0.35 ? 'left' : c < -0.35 ? 'right' : 'center';
       const lyy = Math.abs(c) <= 0.35 ? ly + Math.sign(Math.sin(a)) * 8 * S : ly;
       ctx.fillStyle = `rgba(22,23,26,${(0.45 + 0.45 * closeness) * w})`;
-      ctx.fillText(v, lx, lyy);
+      ctx.fillText(v.w, lx, lyy);
+      const sa = STATIC ? 0.5 * w : Math.min(1, closeness * 1.6) * w;      // the discipline, under the word
+      if (sa > 0.01) { ctx.save(); ctx.font = `400 ${10.5 * Math.max(0.9, S)}px ${FONT}`; ctx.fillStyle = `rgba(110,113,120,${0.85 * sa})`;
+        ctx.fillText(v.sub, lx, lyy + 16 * S); ctx.restore(); }
     });
     ctx.restore();
   }
