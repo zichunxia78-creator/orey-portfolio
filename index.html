@@ -22,7 +22,7 @@
   nav a { color: var(--ink); text-decoration: none; margin-left: 28px; opacity: 0.75; transition: opacity 200ms; }
   nav a:hover { opacity: 1; }
 
-  .type { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); z-index: 2;
+  .type { position: fixed; left: 50%; top: 47%; transform: translateX(-50%); z-index: 2;
           font-size: clamp(12px, 1vw, 14px); font-weight: 300; letter-spacing: 0.03em; white-space: nowrap;
           width: 38ch; text-align: left; }   /* fixed start point: typing grows to the right */
   .caret { display: inline-block; width: 0.55em; height: 1.1em; margin-left: 2px; vertical-align: -0.2em;
@@ -327,11 +327,11 @@
 
   // ---- what's on someone's mind: goals, their tasks, and tangents ----
   const GROUPS = [
-    { key: 'meaning', goal: 'what matters?',          tasks: ['a bigger\nambition'] },
-    { key: 'doing',   goal: 'make it real',           tasks: ['a decision', 'go deeper'] },
-    { key: 'open',    goal: 'an unfinished\nthought', tasks: ['something\nI read', 'a new idea'] },
+    { key: 'meaning', goal: 'find my\nnext role',   tasks: ['a deadline', 'a decision\nto make'] },
+    { key: 'doing',   goal: 'something\nto build',  tasks: ['a new idea', 'a question'] },
+    { key: 'open',    goal: 'what I\nvalue',        tasks: ['a book\nto read', 'relationships'] },
   ];
-  const TANGENTS = ['a feeling'];
+  const TANGENTS = ['feeling\nstuck', 'overthinking', 'feeling\ncurious'];
   const RG = 56, RT = 41, RP = 41, PS = 0.9;   // goal, task, parked radii; parked scale
 
   // intent colour (fuji): a dark plum core, a pale mint band, a lavender rim
@@ -357,10 +357,10 @@
     });
     TANGENTS.forEach((w, i) => add({ word: w, kind: 'tangent', g: -1, slot: i, r0: RP }));
     // sizes carry weight: big questions are big, small ones small (plus a little chance)
-    const SIZE = { 'what matters?': 78, 'make it real': 56, 'an unfinished\nthought': 64,
-                   'why?': 30, 'a bigger\nambition': 52, 'a possible\nfuture': 42,
-                   'a decision': 37, 'go deeper': 30, 'something\nI read': 46, 'a new idea': 33,
-                   'a tangent': 31, 'a feeling': 54 };
+    const SIZE = { 'find my\nnext role': 76, 'something\nto build': 60, 'what I\nvalue': 62,
+                   'a deadline': 46, 'a decision\nto make': 50, 'a new idea': 42, 'a question': 40,
+                   'a book\nto read': 44, 'relationships': 52, 'feeling\nstuck': 66,
+                   'overthinking': 46, 'feeling\ncurious': 52 };
     for (const b of bubbles) b.r0 = (SIZE[b.word] || b.r0) * rand(0.9, 1.1);
 
     // an organic layout: clusters off-grid, tasks at uneven angles and distances, slightly different sizes
@@ -373,7 +373,8 @@
         b.ang = starts[b.g] + b.slot * rand(1.5, 2.1);
         b.dist = rand(0.9, 1.06);
       }
-      if (b.kind === 'tangent') { b.fx = rand(0.83, 0.92); b.fy = 0.6 + b.slot * 0.11 + rand(-0.02, 0.02); }
+      if (b.kind === 'tangent') { const spots = [[0.87, 0.62], [0.12, 0.7], [0.58, 0.66]];   // stray thoughts, scattered
+        b.fx = spots[b.slot][0] + rand(-0.02, 0.02); b.fy = spots[b.slot][1] + rand(-0.03, 0.03); }
       // the direction it floats off in once released: away from its goal, a little random
       const out = b.kind === 'task' ? b.ang + rand(-0.4, 0.4) : rand(0, Math.PI * 2);
       b.rvx = Math.cos(out); b.rvy = Math.sin(out);
@@ -383,7 +384,7 @@
     const order = bubbles.map((b, i) => i).sort(() => Math.random() - 0.5);
     order.forEach((idx, k) => { bubbles[idx].born = 150 + k * 95 + rand(-25, 25); });
     // one thought becomes the goal
-    for (const b of bubbles) { b.fade = 1; b.tint = 0; b.hero = b.word === 'what matters?'; }
+    for (const b of bubbles) { b.fade = 1; b.tint = 0; b.hero = b.word === 'find my\nnext role'; }
     built = true;
   }
 
