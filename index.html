@@ -157,6 +157,9 @@
   .viewer.full { padding: 0; } .viewer.full .tabs { display: none; } .viewer.full .win { width: 100%; border-radius: 0; }
   .win { background: #111214; }
   .win .inline { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .win iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: #111214; transition: opacity 300ms; }
+  .win.framed iframe { display: block; } .win.framed .inline { display: none; }
+  .win iframe.loading { opacity: 0; }
   .viewer.about .tabs { visibility: hidden; } .viewer.about .win { background: #fff; }
   .ctrl { position: absolute; top: 18px; right: 20px; z-index: 3; display: flex; gap: 4px; }
   .ctrl button { display: grid; place-items: center; cursor: pointer; }
@@ -440,12 +443,14 @@
     if (b.tint > 0) {   // tinted glass: clear centre, warm peach toward the rim, lilac at the edge
       ctx.save(); ctx.globalAlpha = alpha * b.tint;
       if (HUE) {
-        const tg = ctx.createRadialGradient(x, y + r * 0.08, 0, x, y, r);
+        const grow = 0.25 + 0.75 * (1 - Math.pow(1 - b.tint, 2));   // ink spreading from the middle
+        const tg = ctx.createRadialGradient(x, y + r * 0.08, 0, x, y, r * grow);
         tg.addColorStop(0, rgba(HUE.core, 0.97)); tg.addColorStop(0.32, rgba(HUE.core, 0.85));
         tg.addColorStop(0.58, rgba(HUE.mid, 0.92)); tg.addColorStop(0.86, rgba(HUE.rim, 0.9)); tg.addColorStop(1, rgba(HUE.rim, 0.95));
-        ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(x, y, r * grow, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.strokeStyle = rgba(HUE.mid, 0.45); ctx.lineWidth = 0.8; ctx.stroke();
-        const halo = ctx.createRadialGradient(x, y, r * 0.98, x, y, r * 2.7);
+        const halo = ctx.createRadialGradient(x, y, r * 0.98, x, y, r * (1.2 + 1.5 * b.tint));
         halo.addColorStop(0, rgba(HUE.rim, 0.55)); halo.addColorStop(0.35, rgba(HUE.mid, 0.22)); halo.addColorStop(1, rgba(HUE.rim, 0));
         ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, r * 2.7, 0, Math.PI * 2); ctx.arc(x, y, r * 0.98, 0, Math.PI * 2, true); ctx.fill('evenodd');
       }
@@ -573,12 +578,14 @@
         b.fade = b.hero ? 1 : 1 - smooth(clamp01((t - T.release - 150 - b.delay * 0.3) / 1900));
       }
       if (b.hero && t >= T.release) {          // the goal: gathers colour and moves to its place
-        const h = heroHome(), m = smooth(clamp01((t - T.release) / 2000));
-        const k = (1 - Math.pow(1 - (t > T.reveal ? 0.18 : 0.06), dt)) * m;
-        const bx = Math.sin(t * 0.0006) * 8, by = Math.cos(t * 0.0005) * 10;
-        b.x += (h.x + bx + off.x - b.x) * k; b.y += (h.y + by + off.y - b.y) * k;
-        b.scale += (h.r / (b.r0 * S) - b.scale) * k;
-        b.tint = smooth(clamp01((t - T.release - 300) / 1400));
+        // one continuous glide (no change of speed halfway), then it just follows its home and the cursor
+        const h = heroHome(), bx = Math.sin(t * 0.0006) * 8, by = Math.cos(t * 0.0005) * 10;
+        const tx = h.x + bx + off.x, ty = h.y + by + off.y, ts = h.r / (b.r0 * S);
+        if (!b.from) b.from = { x: b.x, y: b.y, s: b.scale };
+        const p = clamp01((t - T.release) / 2600), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+        if (p < 1) { b.x = b.from.x + (tx - b.from.x) * e; b.y = b.from.y + (ty - b.from.y) * e; b.scale = b.from.s + (ts - b.from.s) * e; }
+        else { const k = 1 - Math.pow(1 - 0.12, dt); b.x += (tx - b.x) * k; b.y += (ty - b.y) * k; b.scale += (ts - b.scale) * k; }
+        b.tint = smooth(clamp01((t - T.release - 500) / 2200));
         continue;
       }
       if (t >= T.release) {                    // released: everyone is equal again, and stays on screen
@@ -735,6 +742,8 @@
     return;
   }
 
+  // a link straight to a case (oreyxia.com/#learnvia) skips the opening
+  const DEEP = location.hash.length > 1 && location.hash !== '#work';
   let start = null, last = null;
   function skip() {
     if (!built || performance.now() - start > T.down) return;   // only shortens the opening; never replays it
@@ -750,7 +759,7 @@
   addEventListener('keydown', skip);
 
   function frame(now) {
-    if (!built) { makeBubbles(); start = now; last = now; if (reduce) skip(); }
+    if (!built) { makeBubbles(); start = now; last = now; if (reduce || DEEP) skip(); }
     const dt = Math.min(50, now - last) / 16.667; last = now;
     const t = now - start;
     update(t, dt);
@@ -768,54 +777,10 @@
       <button id="v-full" title="Expand"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
       <button id="v-close" title="Close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 3l10 10M13 3 3 13"/></svg></button>
     </div>
+    <iframe id="v-frame" title="Case study"></iframe>
     <div class="inline" id="v-inline"></div>
   </div>
 </div>
-<template id="cs-learnvia">
-  <article class="cs">
-    <div class="cs-head">
-      <div class="eye">CMU HCII METALS × Learnvia · Research to product</div>
-      <h3>Learnvia AI Tutor</h3>
-      <p class="lede">Teaching an AI tutor when not to give the answer.</p>
-      <p class="intro">Learnvia’s calculus tutor treated every student the same. I led the design of an adaptive response policy, built from how students actually signal confusion across 57,622 conversation turns.</p>
-      <div class="facts">
-        <div><b>Role</b><span>Design lead</span></div>
-        <div><b>Team</b><span>5 · CMU HCII</span></div>
-        <div><b>Timeline</b><span>Jan–Aug 2026</span></div>
-        <div><b>Focus</b><span>Conversational AI</span><span>Qualitative coding</span><span>Learning science</span></div>
-      </div>
-    </div>
-    <figure class="media"><img src="work/learnvia-cover.webp" alt="The redesigned Learnvia tutor responding to “I don’t get it.”"></figure>
-    <section>
-      <div class="eye">01 · Problem</div>
-      <h4>The tutor couldn’t tell productive struggle from disengagement.</h4>
-      <p>One-size-fits-all responses fail when a student’s needs change mid-conversation. Without knowing whether someone is struggling productively, giving up, or looking for a shortcut, the tutor sometimes reinforced the wrong behavior.</p>
-      <div class="stats"><div><em>42.7%</em><span>of conversations had at least one struggle turn</span></div><div><em>42.5%</em><span>ended while the learner was still struggling</span></div></div>
-    </section>
-    <section>
-      <div class="eye">02 · Research</div>
-      <h4>Decoding behavior from real conversations.</h4>
-      <p>We narrowed a larger codebook to five learner behaviors we could detect reliably, from confusion signals to recovery, then mapped how students moved between them at scale.</p>
-      <div class="stats"><div><em>57,622</em><span>student turns analyzed</span></div><div><em>21,891</em><span>turn transitions mapped</span></div><div><em>α ≈ 0.82</em><span>inter-rater agreement</span></div></div>
-    </section>
-    <section>
-      <div class="eye">03 · Insight</div>
-      <h4>The tutor’s next move decides what the student does next.</h4>
-      <div class="versus"><div><em>46%</em><span>of stuck students recovered after a guiding question</span></div><i>vs.</i><div class="dim"><em>21%</em><span>recovered after a direct answer</span></div></div>
-    </section>
-    <section>
-      <div class="eye">04 · Response policy</div>
-      <h4>Four states, each with the interface the learner sees.</h4>
-      <ol class="steps">
-        <li><b>First confusion</b><span>Clarify before explaining. Let the learner point to what feels unclear.</span></li>
-        <li><b>Repeated confusion</b><span>Change the scaffold. Smaller scope, and the learner still does the work.</span></li>
-        <li><b>Sustained struggle</b><span>Offer graduated support: a hint, one step, or an explanation, one tap away.</span></li>
-        <li><b>Re-engagement</b><span>Affirm what is right, and hand the next step back.</span></li>
-      </ol>
-      <p class="note">A proposed policy informed by the study. The interactions are illustrative, not a deployed classifier.</p>
-    </section>
-  </article>
-</template>
 
 <template id="cs-askthedata">
   <article class="cs">
@@ -860,45 +825,6 @@
   </article>
 </template>
 
-<template id="cs-verifier">
-  <article class="cs">
-    <div class="cs-head">
-      <div class="eye">LLM evaluation pipeline · Built solo</div>
-      <h3>Answer Verifier</h3>
-      <p class="lede">When does verification actually make an LLM answer better?</p>
-      <p class="intro">A reproducible Python pipeline that compares direct answers with source-verified revisions: where a second pass improves grounding, and where it over-edits an answer that was already good.</p>
-      <div class="facts">
-        <div><b>Role</b><span>Solo</span></div>
-        <div><b>Timeline</b><span>Summer 2026</span></div>
-        <div><b>Stack</b><span>Python</span><span>pydantic</span><span>pytest</span></div>
-        <div><b>Focus</b><span>Evaluation</span><span>LLM</span></div>
-      </div>
-    </div>
-    <figure class="media"><img src="work/verifier-cover.webp" alt="A direct draft scored 6.5 of 12, revised to 11.5 after verification"></figure>
-    <section>
-      <div class="eye">01 · Problem</div>
-      <h4>LLM explanations drift past their source.</h4>
-      <p>Students ask an LLM to explain a dense passage. The answer sounds right, but can quietly add claims, drop the authors’ qualifications, or turn a correlation into a cause.</p>
-    </section>
-    <section>
-      <div class="eye">02 · Approach</div>
-      <h4>Draft first, then check against the source.</h4>
-      <p>The model answers directly; a separate verifier sees only the same source and the exact draft, and either keeps it or makes the smallest repair. 10 passages × 3 question types × 2 workflows = 60 answers, scored blind.</p>
-    </section>
-    <section>
-      <div class="eye">03 · Results</div>
-      <h4>Verification helped most where the question was vaguest.</h4>
-      <div class="stats"><div><em>9.87 → 10.67</em><span>mean quality out of 12</span></div><div><em>2 → 0</em><span>unsupported or overstated claims</span></div><div><em>1</em><span>regression: a strong draft made worse</span></div></div>
-      <ol class="steps">
-        <li><b>Verify</b><span>Generic questions: biggest gain, +1.3.</span></li>
-        <li><b>Skip</b><span>Clear single-concept questions: only +0.4.</span></li>
-        <li><b>With care</b><span>Relational questions: fixed both violations, but produced the one regression.</span></li>
-      </ol>
-      <p class="note">A small exploratory study: 10 passages, one model, one LLM judge. It measures answer quality, not learning.</p>
-    </section>
-    <a class="more" href="https://github.com/zichunxia78-creator/final-project-17630-xia" target="_blank" rel="noopener">Code on GitHub ↗</a>
-  </article>
-</template>
 
 <template id="cs-roommuse">
   <article class="cs">
@@ -918,6 +844,10 @@
     <a class="more" href="https://www.roommusestudio.com/" target="_blank" rel="noopener">Visit roommusestudio.com ↗</a>
   </article>
 </template>
+
+
+
+
 
 <template id="cs-pivot">
   <article class="cs">
@@ -970,125 +900,6 @@
     <a class="more" href="https://www.figma.com/make/8LXS1gv9Y3v9uwun4fHBhN/Identity-Specific-Meal-Logic?t=ft5HcfAOp1kZVXVR-1" target="_blank" rel="noopener">Try the prototype ↗</a>
   </article>
 </template>
-
-<template id="cs-mythos">
-  <article class="cs">
-    <div class="cs-head">
-      <div class="eye">AR game · Informal STEM education</div>
-      <h3>Molecule Mythos</h3>
-      <p class="lede">Chemistry as the way you save worlds in trouble.</p>
-      <p class="intro">A tabletop AR game that teaches chemistry and environmental science through scenarios, so what students learn in one world carries to the next, and to the real one.</p>
-      <div class="facts">
-        <div><b>Role</b><span>Solo · 3D, game, learning design</span></div>
-        <div><b>Timeline</b><span>Oct–Dec 2024</span></div>
-        <div><b>Stack</b><span>Unity</span><span>C#</span><span>Vuforia</span></div>
-      </div>
-    </div>
-    <figure class="media"><img src="work/cs/hero-molecules.webp" alt="Molecule Mythos molecules"></figure>
-    <section>
-      <div class="eye">01 · Problem</div>
-      <h4>Chemistry learned as formulas stays on the page.</h4>
-      <p>Students can balance an equation for methane, then miss the same chemistry in a story about a methane leak. Knowledge learned without context rarely travels.</p>
-    </section>
-    <section>
-      <div class="eye">02 · Learning design</div>
-      <h4>Scenario first, formula second.</h4>
-      <ol class="steps">
-        <li><b>Context</b><span>Each level opens with a world in trouble and real numbers.</span></li>
-        <li><b>Decide</b><span>Pick the card that fits. A wrong pairing comes back with a hint.</span></li>
-        <li><b>Act</b><span>The right combination runs the reaction in the scene.</span></li>
-        <li><b>Transfer</b><span>Each level closes by linking the reaction to a real issue.</span></li>
-      </ol>
-      <figure class="media"><img src="work/cs/scenes.webp" alt="The three worlds of the game"></figure>
-    </section>
-    <section>
-      <div class="eye">03 · The deck</div>
-      <h4>Six cards, one controller.</h4>
-      <div class="cards"><img src="work/cs/card-methane.png" alt="Methane"><img src="work/cs/card-split.png" alt="Split"><img src="work/cs/card-oxidation.png" alt="Oxidation"><img src="work/cs/card-crystal.png" alt="Crystal structure"><img src="work/cs/card-solar.png" alt="Solar energy"><img src="work/cs/card-light.png" alt="Light capture"></div>
-    </section>
-  </article>
-</template>
-
-<template id="cs-grain">
-  <article class="cs">
-    <div class="cs-head">
-      <div class="eye">Multimedia installation · Shenzhen Design Week</div>
-      <h3>A Grain Of</h3>
-      <p class="lede">Shenzhen’s soil, concrete and sound, turned into data and back into form.</p>
-      <p class="intro">A speculative, technology-based portrait of the city. Eight weeks of sampling from three areas built a material and sound database, shown as an immersive installation with data visualization, sonification and 3D-printed forms.</p>
-      <div class="facts">
-        <div><b>Made in</b><span>SUSTech · Materialities &amp; Sound Studies</span></div>
-        <div><b>Role</b><span>Prototype engineer</span></div>
-        <div><b>Timeline</b><span>Mar–Jul 2024</span></div>
-        <div><b>Focus</b><span>3D modeling</span><span>Web</span></div>
-      </div>
-    </div>
-    <figure class="media"><img src="work/grain-cover.webp" alt="A Grain Of installation"></figure>
-    <section>
-      <div class="eye">01 · Collection</div>
-      <h4>About 160 samples from three sites.</h4>
-      <p>Soil, aggregates, water, plaster, concrete, shells and plants from Dongmen, Qianhai and Wutong Mountain, each logged with location, date and context.</p>
-      <figure class="media"><video src="work/cs/material-samples.mp4" autoplay muted loop playsinline></video></figure>
-    </section>
-    <section>
-      <div class="eye">02 · Translation</div>
-      <h4>From matter to sound to mesh.</h4>
-      <p>Each sample was recorded, 3D-scanned and paired with the spectrogram of its sound, which was wrapped onto its mesh. The archive is explorable on the web, and printed in translucent resin for the exhibition.</p>
-      <figure class="media"><video src="work/cs/archive-interface.mp4" autoplay muted loop playsinline></video></figure>
-    </section>
-  </article>
-</template>
-
-<template id="cs-carbon">
-  <article class="cs">
-    <div class="cs-head">
-      <div class="eye">Playground · Interactive installation</div>
-      <h3>Carbon Farm</h3>
-      <p class="lede">One breath, measured, and turned into algae.</p>
-      <p class="intro">A visitor breathes into a bioplastic mouthpiece. The machine measures the CO₂ in that breath, feeds it to living algae, and shows how much carbon one person just gave, and how little it is.</p>
-      <div class="facts">
-        <div><b>Made in</b><span>UT-Austin Eco Centric Future Lab</span></div>
-        <div><b>Timeline</b><span>Dec 2023 – Mar 2024</span></div>
-        <div><b>Shown at</b><span>Duande Art Museum</span></div>
-        <div><b>Focus</b><span>Installation</span><span>Sensors</span><span>Data viz</span></div>
-      </div>
-    </div>
-    <figure class="media"><img src="work/cs/cf-night.webp" alt="Carbon Farm at night"></figure>
-    <section>
-      <div class="eye">01 · Concept</div>
-      <h4>Carbon numbers are too large to feel.</h4>
-      <p>Carbon Farm shrinks them to the size of a single exhale. The CO₂ doesn’t disappear: it is absorbed, released into five algae photobioreactors, and becomes biomass you can watch grow.</p>
-      <figure class="media"><img src="work/cs/cf-breath.webp" alt="A visitor breathing into the mouthpiece"></figure>
-    </section>
-    <section>
-      <div class="eye">02 · System</div>
-      <h4>From breath to biomass.</h4>
-      <ol class="steps">
-        <li><b>Intake</b><span>A fan pulls in ambient air; the breath station adds a visitor’s exhale.</span></li>
-        <li><b>Absorption</b><span>In a metal hourglass, the air meets a chemical sorbent.</span></li>
-        <li><b>Measurement</b><span>Flow and CO₂ sensors report what came in.</span></li>
-        <li><b>Growth</b><span>The CO₂ feeds five photobioreactors, each a different microalgae species.</span></li>
-      </ol>
-      <figure class="media light"><img src="work/cs/cf-diagram.webp" alt="System diagram"></figure>
-    </section>
-    <section>
-      <div class="eye">03 · Interaction</div>
-      <h4>A number you can hold.</h4>
-      <p>After each breath, a small screen shows the grams of CO₂ given, the algae it becomes, and a comparison that makes the scale land.</p>
-      <div class="stats"><div><em>0.4 g</em><span>CO₂ contributed</span></div><div><em>0.2 g</em><span>algae biomass produced</span></div><div><em>20,127</em><span>more breaths to offset one hamburger</span></div></div>
-      <p class="note">Example readout from the design documentation.</p>
-    </section>
-    <section>
-      <div class="eye">04 · Build</div>
-      <h4>Wired on site.</h4>
-      <div class="duo">
-        <figure><img src="work/cs/cf-assembly.webp" alt=""><figcaption>Fitting the reactor onto its frame</figcaption></figure>
-        <figure><img src="work/cs/cf-wiring.webp" alt=""><figcaption>Connecting the control box</figcaption></figure>
-      </div>
-    </section>
-  </article>
-</template>
-
 <template id="cs-playground">
   <article class="cs about">
     <div class="eye">Playground</div>
@@ -1156,19 +967,19 @@
 (() => {
   // real projects, from oreyxia.com (orey-portfolio) and GitHub
   const P = [
-    { name: 'Learnvia AI Tutor', pill: 'design lead · response policy', meta: 'CMU HCII METALS × Learnvia · 2026',
+    { slug: 'learnvia', name: 'Learnvia AI Tutor', pill: 'design lead · response policy', meta: 'CMU HCII METALS × Learnvia · 2026',
       desc: 'An adaptive response policy for an AI calculus tutor, built from 57,622 student turns. After a guiding question, 46% of stuck students recovered; after a direct answer, 21% did.',
-      tags: ['AI Agents', 'Research', 'Learning Science'], cat: ['agents', 'research'], img: 'work/learnvia-cover.webp', url: 'https://oreyxia.com/learnvia/', inline: 'cs-learnvia' },
-    { name: 'Ask the Data', pill: 'solo · agent, evals, interface', meta: 'Data-analyst agent · 2026',
+      tags: ['AI Agents', 'Research', 'Learning Science'], cat: ['agents', 'research'], img: 'work/learnvia-cover.webp', url: 'https://oreyxia.com/learnvia/', page: 'learnvia/' },
+    { slug: 'ask-the-data', name: 'Ask the Data', pill: 'solo · agent, evals, interface', meta: 'Data-analyst agent · 2026',
       desc: 'A data-analyst agent for people who don’t work with data. It shows what it understood, lets you correct it, and checks every number against the tool that produced it.',
       tags: ['AI Agents', 'Evaluation', 'End-to-end'], cat: ['agents', 'eval'], img: 'work/ask-the-data.png', url: 'https://github.com/zichunxia78-creator/ask-the-data', inline: 'cs-askthedata' },
-    { name: 'Answer Verifier', pill: 'solo · LLM evaluation', meta: 'Evaluation pipeline · 2026',
+    { slug: 'verifier', name: 'Answer Verifier', pill: 'solo · LLM evaluation', meta: 'Evaluation pipeline · 2026',
       desc: 'A reproducible pipeline that tests when a second, source-checking pass makes an LLM answer better, and when it over-edits one that was already good. Unsupported claims went from 2 to 0.',
-      tags: ['Evaluation', 'LLM', 'Python'], cat: ['eval', 'research'], img: 'work/verifier-cover.webp', url: 'https://oreyxia.com/verifier/', inline: 'cs-verifier' },
-    { name: 'RoomMuse', pill: 'founder · design and build', meta: 'Venture · 2026',
+      tags: ['Evaluation', 'LLM', 'Python'], cat: ['eval', 'research'], img: 'work/verifier-cover.webp', url: 'https://oreyxia.com/verifier/', page: 'verifier/' },
+    { slug: 'roommuse', name: 'RoomMuse', pill: 'founder · design and build', meta: 'Venture · 2026',
       desc: 'Rotate a furnished room, tap a piece, swap its fabric and watch the room total update. Built with Three.js, alongside a three-agent outreach system with human approval before every send.',
       tags: ['Product', 'AI Agents', 'End-to-end'], cat: ['product', 'agents'], img: 'work/roommuse.webp', url: 'https://www.roommusestudio.com/', inline: 'cs-roommuse' },
-    { name: 'Pivot', pill: 'solo · 3 weeks', meta: 'CMU HCII · The AI Augmented Designer · 2026',
+    { slug: 'pivot', name: 'Pivot', pill: 'solo · 3 weeks', meta: 'CMU HCII · The AI Augmented Designer · 2026',
       desc: 'A budget-first meal planner for students, designed for the night the plan falls apart. Plan from the fridge, not from a recipe.',
       tags: ['Product', 'Prototype'], cat: ['product'], img: 'work/pivot-cover.webp', url: 'https://oreyxia.com/pivot/', inline: 'cs-pivot' },
   ];
@@ -1233,7 +1044,8 @@
   // ---- case study window: the page opens inside, and scrolls there ----
   const viewer = $('viewer'), inline = $('v-inline');
   // two sets share one window: Projects, and Playground
-  const PLAY = [{ name: 'Carbon Farm', inline: 'cs-carbon' }, { name: 'Molecule Mythos', inline: 'cs-mythos' }, { name: 'A Grain Of', inline: 'cs-grain' }];
+  const PLAY = [{ slug: 'carbon-farm', name: 'Carbon Farm', page: 'playground/carbon-farm/' }, { slug: 'molecule-mythos', name: 'Molecule Mythos', page: 'playground/molecule-mythos/' }, { slug: 'a-grain-of', name: 'A Grain Of', page: 'a-grain-of/' }];
+  const setHash = h => history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
   let set = P, shown = -1;
   function buildTabs(list) {
     set = list; $('tabs').innerHTML = '';
@@ -1243,10 +1055,39 @@
   function render(id) {
     clearInterval(polTimer); clearInterval(typeTimer); inline.innerHTML = ''; inline.appendChild(document.getElementById(id).content.cloneNode(true)); inline.scrollTop = 0;
   }
+  // the original case pages open inside the window; nothing in them leads out to the standalone page
+  const frame = $('v-frame'), win = $('win');
+  const EMBED_CSS = '.csn-bar,.csn-more{display:none!important}';
+  function tame() {
+    frame.classList.remove('loading');
+    let d; try { d = frame.contentDocument; } catch (e) { return; }      // only possible on the same site
+    if (!d || !d.head) return;
+    const st = d.createElement('style'); st.textContent = EMBED_CSS; d.head.appendChild(st);
+    d.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+      const u = new URL(a.getAttribute('href'), d.baseURI);
+      if (u.origin !== location.origin) { a.target = '_blank'; a.rel = 'noopener'; return; }   // GitHub, Figma… open in a new tab
+      const here = new URL(frame.src, location.href);
+      if (u.pathname === here.pathname && u.hash) return;                                 // in-page jumps are fine
+      e.preventDefault();
+      const all = [...P.map((p, k) => [P, k, p]), ...PLAY.map((p, k) => [PLAY, k, p])];
+      const hit = all.find(([, , p]) => p.page && u.pathname.replace(/index\.html$/, '').endsWith('/' + p.page));
+      const path = u.pathname.replace(/index\.html$/, '');
+      if (hit) openCase(hit[1], hit[0]);
+      else if (path.endsWith('/about/')) openAbout();
+      else if (path.endsWith('/playground/')) openPlayground();
+      else closeCase();                                 // other case: switch; home / all projects: back to the homepage
+    }, true);
+  }
+  frame.addEventListener('load', tame);
   function showCase(i) {
     shown = i; viewer.classList.remove('about');
     [...$('tabs').children].forEach((b, j) => b.classList.toggle('on', j === i));
-    render(set[i].inline);
+    const c = set[i];
+    if (c.page) { inline.innerHTML = ''; win.classList.add('framed'); frame.classList.add('loading'); frame.src = c.page;
+      setTimeout(() => frame.classList.remove('loading'), 2500); }
+    else { win.classList.remove('framed'); frame.removeAttribute('src'); render(c.inline); }
+    setHash(c.slug);
   }
   function openCase(i, list = P) { buildTabs(list); showCase(i); viewer.classList.add('open'); document.body.classList.add('locked'); }
   // about: a stack of polaroids that turns itself, with small controls
@@ -1291,13 +1132,18 @@
     typeTimer = setInterval(() => step(3), 16);
     box.addEventListener('click', () => { clearInterval(typeTimer); step(chars.length); }, { once: true });
   }
-  function openAbout() { shown = -1; viewer.classList.add('about'); render('cs-about'); polaroids(); typeBio(); viewer.classList.add('open'); document.body.classList.add('locked'); }
-  function closeCase() { clearInterval(polTimer); clearInterval(typeTimer); viewer.classList.remove('open', 'full'); document.body.classList.remove('locked');
-    setTimeout(() => { if (!viewer.classList.contains('open')) inline.innerHTML = ''; }, 350); }
-  function openPlayground() { shown = -1; viewer.classList.add('about'); render('cs-playground');
+  function openAbout() { shown = -1; viewer.classList.add('about'); win.classList.remove('framed'); frame.removeAttribute('src'); render('cs-about'); setHash('about'); polaroids(); typeBio(); viewer.classList.add('open'); document.body.classList.add('locked'); }
+  function closeCase() { setHash(''); clearInterval(polTimer); clearInterval(typeTimer); viewer.classList.remove('open', 'full'); document.body.classList.remove('locked');
+    setTimeout(() => { if (!viewer.classList.contains('open')) { inline.innerHTML = ''; frame.removeAttribute('src'); win.classList.remove('framed'); } }, 350); }
+  function openPlayground() { shown = -1; viewer.classList.add('about'); win.classList.remove('framed'); frame.removeAttribute('src'); render('cs-playground'); setHash('playground');
     inline.querySelectorAll('.pg-card').forEach(c => c.addEventListener('click', () => openCase(+c.dataset.i, PLAY)));
     viewer.classList.add('open'); document.body.classList.add('locked'); }
   $('nav-play').addEventListener('click', e => { e.preventDefault(); openPlayground(); });
+  // open whatever the link points at: #learnvia, #pivot, #carbon-farm, #about, #playground …
+  (() => { const h = location.hash.slice(1); if (!h || h === 'work') return;
+    if (h === 'about') return openAbout(); if (h === 'playground') return openPlayground();
+    let i = P.findIndex(p => p.slug === h); if (i >= 0) return openCase(i, P);
+    i = PLAY.findIndex(p => p.slug === h); if (i >= 0) return openCase(i, PLAY); })();
   document.querySelectorAll('a[href$="/about/"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openAbout(); }));
   $('v-close').onclick = closeCase;
   $('v-full').onclick = () => viewer.classList.toggle('full');
