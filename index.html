@@ -104,7 +104,7 @@
   .w-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 0.95fr); gap: clamp(40px, 6vw, 100px); align-items: start; }
   .names { list-style: none; position: relative; }
   .names li { position: relative; }
-  .names a { display: inline-block; font: 300 clamp(28px, 3.2vw, 50px)/1.22 "Geist", system-ui, sans-serif; letter-spacing: -0.045em;
+  .names a { display: inline-block; font: 300 clamp(24px, 2.72vw, 42.5px)/1.22 "Geist", system-ui, sans-serif; letter-spacing: -0.045em;
              color: #b4b6bb; text-decoration: none; transition: color 250ms, opacity 250ms, transform 400ms cubic-bezier(.2,.7,.2,1); }
   .names li.on a { color: var(--ink); font-weight: 400; transform: translateX(6px); }
   .names li.dim a { opacity: 0.28; }
@@ -119,6 +119,8 @@
   .card .txt { padding: 22px 12px 8px; }
   .card .meta { font: 400 11px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); margin-bottom: 12px; }
   .card p { font: 400 clamp(16px, 1.3vw, 19px)/1.45 "Geist", system-ui, sans-serif; letter-spacing: -0.01em; color: #2b2d32; transition: opacity 300ms; }
+  .card p.q { font: 400 clamp(20px, 1.7vw, 25px)/1.3 "Geist", system-ui, sans-serif; letter-spacing: -0.02em; color: var(--ink); margin-bottom: 12px; }
+  .card p.q + p { font-size: clamp(14.5px, 1.1vw, 16.5px); color: #5d6068; }
   .card .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
   .card .tags span { font: 400 12.5px/1 "Geist", system-ui, sans-serif; border: 1px solid rgba(22,23,26,0.25); border-radius: 999px; padding: 8px 13px; }
   .card .open { display: inline-block; margin-top: 20px; font: 400 12px/1 var(--mono); color: var(--ink); text-decoration: none; letter-spacing: 0.03em; }
@@ -161,7 +163,8 @@
   .viewer.open .win { transform: none; }
   .viewer.full { padding: 0; } .viewer.full .tabs { display: none; } .viewer.full .win { width: 100%; border-radius: 0; }
   .win { background: #111214; }
-  .win .inline { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .win .inline { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .win .inline::-webkit-scrollbar { display: none; }
   .win iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: #111214; transition: opacity 300ms; }
   .win.framed iframe { display: block; } .win.framed .inline { display: none; }
   .win iframe.loading { opacity: 0; }
@@ -1003,6 +1006,7 @@
       <div class="shot"><img id="c-img" alt=""></div>
       <div class="txt">
         <div class="meta" id="c-meta"></div>
+        <p class="q" id="c-q"></p>
         <p id="c-desc"></p>
         <div class="tags" id="c-tags"></div>
         <a class="open" id="c-open" target="_blank" rel="noopener">Open case study ↗</a>
@@ -1016,23 +1020,23 @@
 (() => {
   // real projects, from oreyxia.com (orey-portfolio) and GitHub
   const P = [
-    { slug: 'learnvia', name: 'Learnvia AI Tutor', pill: 'design lead · response policy', meta: 'CMU HCII METALS × Learnvia · 2026',
+    { slug: 'learnvia', name: 'Learnvia AI Tutor', title: 'Productive Struggle', q: 'When should an AI tutor hold back the answer?', pill: 'design lead · response policy', meta: 'CMU HCII METALS × Learnvia · 2026',
       desc: 'An adaptive response policy for an AI calculus tutor, built from 57,622 student turns. After a guiding question, 46% of stuck students recovered; after a direct answer, 21% did.',
-      tags: ['AI Agents', 'Research', 'Learning Science'], cat: ['agents', 'research'], img: 'work/learnvia-cover.webp', url: 'https://oreyxia.com/learnvia/', page: 'learnvia/' },
-    { slug: 'ask-the-data', name: 'Ask the Data', pill: 'solo · agent, evals, interface', meta: 'Data-analyst agent · 2026',
+      tags: ['Cognitive Science'], cat: ['cog'], img: 'work/learnvia-cover.webp', url: 'https://oreyxia.com/learnvia/', page: 'learnvia/' },
+    { slug: 'ask-the-data', name: 'Ask the Data', title: 'Making Agents Inspectable', q: 'How do you know an agent understood your question before you trust its answer?', pill: 'solo · agent, evals, interface', meta: 'Data-analyst agent · 2026',
       desc: 'A data-analyst agent for people who don’t work with data. It shows what it understood, lets you correct it, and checks every number against the tool that produced it.',
-      tags: ['AI Agents', 'Evaluation', 'End-to-end'], cat: ['agents', 'eval'], img: 'work/ask-the-data.png', url: 'https://github.com/zichunxia78-creator/ask-the-data', inline: 'cs-askthedata' },
-    { slug: 'verifier', name: 'Answer Verifier', pill: 'solo · LLM evaluation', meta: 'Evaluation pipeline · 2026',
+      tags: ['Context', 'Evaluation'], cat: ['ctx', 'eval'], img: 'work/ask-the-data.png', url: 'https://github.com/zichunxia78-creator/ask-the-data', inline: 'cs-askthedata' },
+    { slug: 'verifier', name: 'Answer Verifier', title: 'The Limits of Verification', q: 'When does double-checking an AI’s answer make it worse?', pill: 'solo · LLM evaluation', meta: 'Evaluation pipeline · 2026',
       desc: 'A reproducible pipeline that tests when a second, source-checking pass makes an LLM answer better, and when it over-edits one that was already good. Unsupported claims went from 2 to 0.',
-      tags: ['Evaluation', 'LLM', 'Python'], cat: ['eval', 'research'], img: 'work/verifier-cover.webp', url: 'https://oreyxia.com/verifier/', page: 'verifier/' },
-    { slug: 'roommuse', name: 'RoomMuse', pill: 'founder · design and build', meta: 'Venture · 2026',
+      tags: ['Evaluation'], cat: ['eval'], img: 'work/verifier-cover.webp', url: 'https://oreyxia.com/verifier/', page: 'verifier/' },
+    { slug: 'roommuse', name: 'RoomMuse', title: 'Taste, in Context', q: 'How do people find what they like when they can change it in place?', pill: 'founder · design and build', meta: 'Venture · 2026',
       desc: 'Rotate a furnished room, tap a piece, swap its fabric and watch the room total update. Built with Three.js, alongside a three-agent outreach system with human approval before every send.',
-      tags: ['Product', 'AI Agents', 'End-to-end'], cat: ['product', 'agents'], img: 'work/roommuse.webp', url: 'https://www.roommusestudio.com/', inline: 'cs-roommuse' },
-    { slug: 'pivot', name: 'Pivot', pill: 'solo · 3 weeks', meta: 'CMU HCII · The AI Augmented Designer · 2026',
+      tags: ['Personalization'], cat: ['pers'], img: 'work/roommuse.webp', url: 'https://www.roommusestudio.com/', inline: 'cs-roommuse' },
+    { slug: 'pivot', name: 'Pivot', title: 'Plans That Adapt', q: 'What should a plan do when real life gets in the way?', pill: 'solo · 3 weeks', meta: 'CMU HCII · The AI Augmented Designer · 2026',
       desc: 'A budget-first meal planner for students, designed for the night the plan falls apart. Plan from the fridge, not from a recipe.',
-      tags: ['Product', 'Prototype'], cat: ['product'], img: 'work/pivot-cover.webp', url: 'https://oreyxia.com/pivot/', inline: 'cs-pivot' },
+      tags: ['Context', 'Personalization'], cat: ['ctx', 'pers'], img: 'work/pivot-cover.webp', url: 'https://oreyxia.com/pivot/', inline: 'cs-pivot' },
   ];
-  const CHIPS = [['all', 'All'], ['agents', 'AI Agents'], ['eval', 'Evaluation'], ['research', 'Research'], ['product', 'Product']];
+  const CHIPS = [['all', 'All'], ['cog', 'Cognitive Science'], ['ctx', 'Context'], ['eval', 'Evaluation'], ['pers', 'Personalization']];
   const $ = id => document.getElementById(id);
   const names = $('names'), pill = $('pill'), work = $('work');
   let active = 0, filter = 'all';
@@ -1044,7 +1048,7 @@
   });
   P.forEach((p, i) => {
     const li = document.createElement('li'), a = document.createElement('a');
-    a.href = p.url; a.textContent = p.name;
+    a.href = p.url; a.textContent = p.title;
     a.addEventListener('click', e => { e.preventDefault(); openCase(i); });
     a.addEventListener('mouseenter', () => select(i)); a.addEventListener('focus', () => select(i));
     li.appendChild(a); names.appendChild(li);
@@ -1062,13 +1066,13 @@
     [...names.children].forEach((li, j) => li.classList.toggle('on', j === i));
     const p = P[i], swap = () => {
       $('c-img').src = p.img; $('c-img').alt = p.name;
-      $('c-meta').textContent = p.meta; $('c-desc').textContent = p.desc;
+      $('c-meta').textContent = p.name + ' · ' + p.meta; $('c-q').textContent = p.q; $('c-desc').textContent = p.desc;
       $('c-tags').innerHTML = p.tags.map(t => `<span>${t}</span>`).join('');
       $('c-open').href = p.url;
       $('c-open').textContent = 'Open case study';
-      ['c-img', 'c-desc'].forEach(id => $(id).classList.remove('fading'));
+      ['c-img', 'c-q', 'c-desc'].forEach(id => $(id).classList.remove('fading'));
     };
-    if (instant) swap(); else { ['c-img', 'c-desc'].forEach(id => $(id).classList.add('fading')); setTimeout(swap, 180); }
+    if (instant) swap(); else { ['c-img', 'c-q', 'c-desc'].forEach(id => $(id).classList.add('fading')); setTimeout(swap, 180); }
     pill.textContent = p.pill;
     wire();
   }
@@ -1106,7 +1110,7 @@
   }
   // the original case pages open inside the window; nothing in them leads out to the standalone page
   const frame = $('v-frame'), win = $('win');
-  const EMBED_CSS = '.csn-bar,.csn-more{display:none!important}';
+  const EMBED_CSS = '.csn-bar,.csn-more{display:none!important}html,body{scrollbar-width:none}::-webkit-scrollbar{display:none}';
   function tame() {
     frame.classList.remove('loading');
     let d; try { d = frame.contentDocument; } catch (e) { return; }      // only possible on the same site
